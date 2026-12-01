@@ -46,9 +46,16 @@ def repair(root):
     if marker.exists():return
     desktop=shell_folder(0x10);programs=shell_folder(2)
     exe=root/'CoupangPDF.exe';uninstall=root/'Uninstall.exe'
-    targets={os.path.normcase(str(p)) for p in (exe,uninstall)}
+    targets=(exe,uninstall)
     def remove_owned(path):
-        if path.is_file() and os.path.normcase(shortcut(path)) in targets:path.unlink()
+        if not path.is_file():return
+        target=shortcut(path)
+        if not target:return
+        for owned in targets:
+            try:
+                if os.path.samefile(target,owned):
+                    path.unlink();return
+            except (FileNotFoundError,OSError):pass
     for old in legacy_names(NAME):
         remove_owned(desktop/(old+'.lnk'))
         directory=programs/old

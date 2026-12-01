@@ -12,6 +12,9 @@ from verify_shell_windows import seed_legacy,verify_shell
 seed_legacy(root,installer)
 subprocess.run([str(installer),'/S','/D='+str(root)],check=True,timeout=120)
 assert (root/'CoupangPDF.exe').is_file(),list(root.iterdir())
+error_log=root/'shell-repair-error.log'
+if error_log.exists():print(error_log.read_text(encoding='utf-8'),flush=True)
+assert (root/('shell-repair-'+u.VERSION+'.json')).exists(), 'Shortcut repair did not complete'
 verify_shell(root,installer)
 
 def wait_until(fn,seconds=50):
