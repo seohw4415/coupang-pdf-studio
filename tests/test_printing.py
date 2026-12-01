@@ -1,0 +1,71 @@
+import sys,tempfile,unittest,subprocess,os
+from pathlib import Path
+from types import SimpleNamespace
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'app'))
+import fitz
+from print_core import make_2x2,print_batch
+class Printing(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name)
+        self.exe=self.root/'SumatraPDF.exe';self.exe.touch()
+    def tearDown(self):self.tmp.cleanup()
+    def pdf(self,name,count):
+        p=self.root/name
+        with fitz.open() as doc:
+            for n in range(count):doc.new_page().insert_text((30,30),name+' PAGE '+str(n+1))
+            doc.save(p)
+        return p
+    def test_layout_order_and_file_boundaries(self):
+        ten=self.pdf('center10.pdf',1);two=self.pdf('center2.pdf',5);out=self.root/'print.pdf'
+        self.assertEqual(make_2x2([ten,two],out),3)
+        with fitz.open(out) as d:
+            self.assertEqual((d[0].rect.width,d[0].rect.height),(595,842))
+            for i in range(4):
+                matches=d[0].search_for('center2.pdf PAGE '+str(i+1));self.assertEqual(len(matches),1)
+                b=matches[0];self.assertEqual(b.x0>297.5,bool(i%2));self.assertEqual(b.y0>421,bool(i//2))
+            self.assertIn('PAGE 5',d[1].get_text());self.assertIn('center10',d[2].get_text())
+    def test_success_single_job_temp_removed_source_preserved(self):
+        p=self.pdf('center1.pdf',1);before=p.read_bytes();calls=[]
+        def run(cmd,**kw):
+            self.assertEqual(cmd[1:6],['-print-to','printer','-silent','-print-settings','portrait,fit'])
+            self.assertTrue(Path(cmd[-1]).is_file());calls.append(cmd);return SimpleNamespace(returncode=0)
+        r=print_batch([{'path':str(p)}],self.root,self.exe,'printer',runner=run)
+        self.assertEqual(len(calls),1);self.assertFalse(Path(calls[0][-1]).exists());self.assertEqual(p.read_bytes(),before)
+        self.assertEqual(r['state'],'전송 완료')
+    def test_failure_preserves_source_removes_temporary(self):
+        p=self.pdf('center1.pdf',1);calls=[]
+        def run(cmd,**kw):calls.append(cmd);return SimpleNamespace(returncode=1)
+        with self.assertRaises(RuntimeError):print_batch([{'path':str(p)}],self.root,self.exe,'printer',runner=run)
+        self.assertTrue(p.exists());self.assertFalse(Path(calls[0][-1]).exists())
+    def test_timeout_no_retry(self):
+        p=self.pdf('center1.pdf',1);calls=[]
+        def run(cmd,**kw):calls.append(cmd);raise subprocess.TimeoutExpired('Sumatra',300)
+        with self.assertRaises(RuntimeError):print_batch([{'path':str(p)}],self.root,self.exe,'printer',runner=run)
+        self.assertEqual(len(calls),1);self.assertTrue(p.exists());self.assertFalse(Path(calls[0][-1]).exists())
+    def test_bad_pdf_does_not_submit_partial_job(self):
+        p=self.pdf('center1.pdf',1);bad=self.root/'center2.pdf';bad.write_bytes(b'invalid')
+        calls=[]
+        with self.assertRaises(RuntimeError):print_batch([{'path':str(p)},{'path':str(bad)}],self.root,self.exe,'printer',runner=lambda *a,**k:calls.append(a))
+        self.assertFalse(calls);self.assertTrue(p.exists())
+
+class PrintPage(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+        from PySide6.QtWidgets import QApplication
+        from PySide6.QtCore import QSettings
+        cls.tmp=tempfile.TemporaryDirectory()
+        QSettings.setDefaultFormat(QSettings.IniFormat);QSettings.setPath(QSettings.IniFormat,QSettings.UserScope,cls.tmp.name)
+        cls.app=QApplication.instance() or QApplication([])
+    @classmethod
+    def tearDownClass(cls):cls.tmp.cleanup()
+    def test_labels_only_and_success_clears_queue(self):
+        from ui import Window
+        w=Window();p=w.print_panel
+        result={'folder':self.tmp.name,'records':[{'output':'라벨/A.pdf','status':'완료'},{'output':'명세서/B.pdf','status':'완료'},{'output':'라벨/C.pdf','status':'실패'}]}
+        p.accept_result(result);self.assertEqual(len(p.selected()),1)
+        self.assertEqual(Path(p.selected()[0]['path']).name,'A.pdf')
+        p.worker=SimpleNamespace(error=None,result={'order':['A.pdf'],'sheets':1})
+        p.finished();self.assertEqual(p.items,[]);self.assertEqual(p.table.rowCount(),0);self.assertFalse(p.run.isEnabled())
+        w.close();w.deleteLater()
+if __name__=='__main__':unittest.main()
