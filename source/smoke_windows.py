@@ -20,6 +20,8 @@ def wait_until(fn,seconds=50):
 
 def stop_gui():
     user=ctypes.windll.user32
+    user.GetWindowTextW.argtypes=[ctypes.c_void_p,ctypes.c_wchar_p,ctypes.c_int]
+    user.PostMessageW.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_size_t,ctypes.c_ssize_t]
     # Qt's main window and message dialogs, confined to this isolated CI test.
     def visit(hwnd,_):
         buf=ctypes.create_unicode_buffer(512);user.GetWindowTextW(hwnd,buf,512)
@@ -39,21 +41,23 @@ print('WINDOWS_INSTALL_AND_QT_START_PASS')
 
 # Exercise the same archive transfer, hash check and staging implementation with
 # a local deterministic transport, then run the real supervisor and updated GUI.
+next_parts=list(u.version(u.VERSION));next_parts[-1]+=1
+next_version='.'.join(map(str,next_parts))
 raw=io.BytesIO()
 with zipfile.ZipFile(repo/f'output/CoupangPDF_Update_{u.VERSION}.zip') as source,zipfile.ZipFile(raw,'w',zipfile.ZIP_DEFLATED) as dest:
     for item in source.infolist():
         data=source.read(item)
-        if item.filename=='app/version.json':data=b'{"version":"2.1.1"}'
-        if item.filename=='app/update_core.py':data=data.replace(b"VERSION = '2.1.0'",b"VERSION = '2.1.1'")
+        if item.filename=='app/version.json':data=json.dumps({'version':next_version}).encode()
+        if item.filename=='app/update_core.py':data=data.replace(('VERSION = '+repr(u.VERSION)).encode(),('VERSION = '+repr(next_version)).encode())
         dest.writestr(item,data)
 payload=raw.getvalue()
-data=dict(app='CoupangPDFStudio',format=1,version='2.1.1',url='https://github.com/'+u.REPO+'/releases/download/v2.1.1/CoupangPDF_Update_2.1.1.zip',sha256=hashlib.sha256(payload).hexdigest(),size=len(payload))
+data=dict(app='CoupangPDFStudio',format=1,version=next_version,url=f'https://github.com/{u.REPO}/releases/download/v{next_version}/CoupangPDF_Update_{next_version}.zip',sha256=hashlib.sha256(payload).hexdigest(),size=len(payload))
 with patch.object(u,'open_url',return_value=io.BytesIO(payload)):
     staged=u.stage(data,root)
 u.atomic_json(root/'update-state.json',{'current':'base','pending':staged})
 p=subprocess.Popen([str(root/'runtime/pythonw.exe'),str(root/'app/desktop.py')])
 try:
-    wait_until(lambda:u.read_json(root/'update-state.json',{}).get('current')=='2.1.1')
+    wait_until(lambda:u.read_json(root/'update-state.json',{}).get('current')==next_version)
     stop_gui();p.wait(timeout=40)
     assert p.returncode==0
     state=u.read_json(root/'update-state.json',{})

@@ -6,6 +6,8 @@ import update_core as u
 class Response(io.BytesIO):
     url='https://github.com/'
 class Tests(unittest.TestCase):
+    def setUp(self):
+        fixed=patch.object(u,'VERSION','2.1.0');fixed.start();self.addCleanup(fixed.stop)
     def package(self,extra=None):
         f=io.BytesIO()
         with zipfile.ZipFile(f,'w') as z:
