@@ -1,6 +1,7 @@
 from pathlib import Path
 import re, shutil, tempfile, datetime, os, ctypes
 import fitz
+from print_core import fingerprint
 from openpyxl import load_workbook
 from legacy_delivery import extract_from_pdf, save_nice_xlsx
 
@@ -55,11 +56,14 @@ def process(files, output_root=None, progress=None):
         stage = Path(tmp) / 'result'; stage.mkdir()
         for kind in counts: (stage / kind).mkdir()
         for file_index, (path, original_name) in enumerate(files):
-            record = {'file':original_name, 'status':'실패'}
+            record = {'file':original_name, 'status':'실패', 'source':str(Path(path).resolve())}
             try:
                 kind = classify(original_name)
+                before=fingerprint(path)
                 dest = unique(stage / kind, inspect_pdf(path, kind))
                 shutil.copyfile(path, dest)
+                if fingerprint(dest)!=before:raise ValueError('처리 중 원본이 변경되었습니다. 다시 추가해 주세요.')
+                record['sha256']=before
                 record.update(status='완료', output=f'{kind}/{dest.name}')
                 counts[kind] += 1
                 if kind == '명세서':
