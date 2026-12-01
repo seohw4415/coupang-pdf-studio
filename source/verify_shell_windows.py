@@ -13,21 +13,15 @@ def inputs(root,installer):
     return dict(root=str(root),installer=str(installer),name=NAME,old=legacy_names(NAME)[0],remove=legacy_names('제거')[0],version=VERSION)
 
 def seed_legacy(root,installer):
+    from shell_repair import shortcut,shell_folder
     root.mkdir(parents=True,exist_ok=True)
-    ps(r'''
-$shell=New-Object -ComObject WScript.Shell
-$desktop=[Environment]::GetFolderPath('Desktop');$programs=[Environment]::GetFolderPath('Programs')
-$old=Join-Path $programs $d.old
-[IO.Directory]::CreateDirectory($old)|Out-Null
-foreach($path in @((Join-Path $old ($d.old+'.lnk')),(Join-Path $desktop ($d.old+'.lnk')))) {
- $l=$shell.CreateShortcut($path);$l.TargetPath=[string](Join-Path $d.root 'CoupangPDF.exe');$l.Save()
-}
-$l=$shell.CreateShortcut((Join-Path $old ($d.remove+'.lnk')));$l.TargetPath=[string](Join-Path $d.root 'Uninstall.exe');$l.Save()
-[IO.File]::WriteAllText((Join-Path $old 'unrelated-test.txt'),'preserve me')
-# This link shares the old uninstall filename but targets a different program.
-$other=Join-Path $desktop ($d.remove+'.lnk')
-$l=$shell.CreateShortcut($other);$l.TargetPath=[string](Join-Path $env:WINDIR 'notepad.exe');$l.Save()
-''',inputs(root,installer))
+    desktop=shell_folder(0x10);programs=shell_folder(2)
+    old=programs/legacy_names(NAME)[0]
+    for path in (old/(old.name+'.lnk'),desktop/(old.name+'.lnk')):
+        shortcut(path,root/'CoupangPDF.exe')
+    shortcut(old/(legacy_names('제거')[0]+'.lnk'),root/'Uninstall.exe')
+    (old/'unrelated-test.txt').write_text('preserve me')
+    shortcut(desktop/(legacy_names('제거')[0]+'.lnk'),Path(os.environ['WINDIR'])/'notepad.exe')
 
 def verify_shell(root,installer):
     ps(r'''

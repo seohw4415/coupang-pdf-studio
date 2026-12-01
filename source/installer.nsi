@@ -47,7 +47,7 @@ Section "Install"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  ExecWait '"$INSTDIR\runtime\pythonw.exe" "$INSTDIR\app\shell_repair.py" "$INSTDIR"' $0
  ${If} $0 != 0
-  MessageBox MB_ICONEXCLAMATION "이전 바로가기 정리를 완료하지 못했습니다. 프로그램을 실행하면 다시 시도합니다."
+  MessageBox MB_ICONEXCLAMATION "이전 바로가기 정리를 완료하지 못했습니다. 프로그램을 실행하면 다시 시도합니다." /SD IDOK
  ${EndIf}
  CreateDirectory "$SMPROGRAMS\쿠팡 PDF 통합 도우미"
  CreateShortCut "$DESKTOP\쿠팡 PDF 통합 도우미.lnk" "$INSTDIR\CoupangPDF.exe" "" "$INSTDIR\CoupangPDF.exe" 0
