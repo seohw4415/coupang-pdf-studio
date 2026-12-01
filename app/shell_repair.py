@@ -20,8 +20,8 @@ $d=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('PAYLOAD'))|Conve
 $shell=New-Object -ComObject WScript.Shell
 $desktop=[Environment]::GetFolderPath('Desktop')
 $programs=[Environment]::GetFolderPath('Programs')
-$exe=Join-Path $d.root 'CoupangPDF.exe'
-$uninstall=Join-Path $d.root 'Uninstall.exe'
+$exe=[string](Join-Path $d.root 'CoupangPDF.exe')
+$uninstall=[string](Join-Path $d.root 'Uninstall.exe')
 function Remove-OwnedLink($path) {
  if(Test-Path -LiteralPath $path -PathType Leaf) {
   $link=$shell.CreateShortcut($path)
@@ -40,7 +40,7 @@ foreach($old in $d.oldNames) {
 $correct=Join-Path $programs $d.name
 [IO.Directory]::CreateDirectory($correct)|Out-Null
 foreach($path in @((Join-Path $desktop ($d.name+'.lnk')),(Join-Path $correct ($d.name+'.lnk')))) {
- $link=$shell.CreateShortcut($path);$link.TargetPath=$exe;$link.WorkingDirectory=$d.root;$link.IconLocation=$exe+',0';$link.Save()
+ $link=$shell.CreateShortcut($path);$link.TargetPath=$exe;$link.WorkingDirectory=[string]$d.root;$link.IconLocation=$exe+',0';$link.Save()
 }
 $link=$shell.CreateShortcut((Join-Path $correct '제거.lnk'));$link.TargetPath=$uninstall;$link.Save()
 $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio'
