@@ -1,0 +1,51 @@
+name: Build test and release Windows app
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'source/**', 'tests/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: coupang-pdf-release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare Windows compiler and NSIS
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          python source/build_windows.py
+      - name: Update safety tests
+        run: python -m unittest discover -s tests -v
+      - name: Real Windows installer and update smoke test
+        run: python source/smoke_windows.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: output/*
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: output
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: python3 source/publish_release.py

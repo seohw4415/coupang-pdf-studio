@@ -1,0 +1,63 @@
+"""Install, start the real Qt GUI, and switch a verified staged version on Windows."""
+import ctypes,json,os,shutil,subprocess,sys,tempfile,time,zipfile,io,hashlib
+from pathlib import Path
+from unittest.mock import patch
+repo=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(repo/'app'))
+import update_core as u
+root=Path(tempfile.gettempdir())/'CPDF_Smoke_한글'
+if root.exists():shutil.rmtree(root)
+installer=repo/f'output/CoupangPDF_Setup_{u.VERSION}.exe'
+subprocess.run([str(installer),'/S','/D='+str(root)],check=True,timeout=120)
+assert (root/'CoupangPDF.exe').is_file(),list(root.iterdir())
+
+def wait_until(fn,seconds=50):
+    deadline=time.monotonic()+seconds
+    while time.monotonic()<deadline:
+        if fn():return
+        time.sleep(.1)
+    raise AssertionError('Timed out waiting for GUI or update state')
+
+def stop_gui():
+    user=ctypes.windll.user32
+    # Qt's main window and message dialogs, confined to this isolated CI test.
+    def visit(hwnd,_):
+        buf=ctypes.create_unicode_buffer(512);user.GetWindowTextW(hwnd,buf,512)
+        if buf.value=='쿠팡 PDF 통합 도우미':user.PostMessageW(hwnd,0x0010,0,0)
+        return True
+    cb=ctypes.WINFUNCTYPE(ctypes.c_bool,ctypes.c_void_p,ctypes.c_void_p)(visit)
+    user.EnumWindows(cb,0)
+
+p=subprocess.Popen([str(root/'runtime/pythonw.exe'),str(root/'app/desktop.py')])
+try:
+    wait_until(lambda:any(root.glob('.ready-*')))
+    stop_gui();p.wait(timeout=40)
+    assert p.returncode==0
+finally:
+    if p.poll() is None:p.kill()
+print('WINDOWS_INSTALL_AND_QT_START_PASS')
+
+# Exercise the same archive transfer, hash check and staging implementation with
+# a local deterministic transport, then run the real supervisor and updated GUI.
+raw=io.BytesIO()
+with zipfile.ZipFile(repo/f'output/CoupangPDF_Update_{u.VERSION}.zip') as source,zipfile.ZipFile(raw,'w',zipfile.ZIP_DEFLATED) as dest:
+    for item in source.infolist():
+        data=source.read(item)
+        if item.filename=='app/version.json':data=b'{"version":"2.1.1"}'
+        if item.filename=='app/update_core.py':data=data.replace(b"VERSION = '2.1.0'",b"VERSION = '2.1.1'")
+        dest.writestr(item,data)
+payload=raw.getvalue()
+data=dict(app='CoupangPDFStudio',format=1,version='2.1.1',url='https://github.com/'+u.REPO+'/releases/download/v2.1.1/CoupangPDF_Update_2.1.1.zip',sha256=hashlib.sha256(payload).hexdigest(),size=len(payload))
+with patch.object(u,'open_url',return_value=io.BytesIO(payload)):
+    staged=u.stage(data,root)
+u.atomic_json(root/'update-state.json',{'current':'base','pending':staged})
+p=subprocess.Popen([str(root/'runtime/pythonw.exe'),str(root/'app/desktop.py')])
+try:
+    wait_until(lambda:u.read_json(root/'update-state.json',{}).get('current')=='2.1.1')
+    stop_gui();p.wait(timeout=40)
+    assert p.returncode==0
+    state=u.read_json(root/'update-state.json',{})
+    assert state['previous']=='base' and 'pending' not in state,state
+finally:
+    if p.poll() is None:p.kill()
+print('WINDOWS_VERIFIED_UPDATE_AND_RESTART_PASS')
