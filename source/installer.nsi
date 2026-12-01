@@ -1,18 +1,18 @@
-Unicode true
+﻿Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "WinVer.nsh"
 Name "쿠팡 PDF 통합 도우미"
-OutFile "..\..\output\CoupangPDF_Setup_2.1.0.exe"
+OutFile "..\..\output\CoupangPDF_Setup_2.1.1.exe"
 InstallDir "$LOCALAPPDATA\Programs\CoupangPDFStudio"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 32
-BrandingText "쿠팡 PDF 통합 도우미 2.1.0"
-VIProductVersion "2.1.0.0"
+BrandingText "쿠팡 PDF 통합 도우미 2.1.1"
+VIProductVersion "2.1.1.0"
 VIAddVersionKey /LANG=1042 "ProductName" "쿠팡 PDF 통합 도우미"
 VIAddVersionKey /LANG=1042 "FileDescription" "쿠팡 PDF 통합 도우미 설치 프로그램"
-VIAddVersionKey /LANG=1042 "FileVersion" "2.1.0"
+VIAddVersionKey /LANG=1042 "FileVersion" "2.1.1"
 VIAddVersionKey /LANG=1042 "LegalCopyright" "Coupang PDF Studio"
 !define MUI_ICON "..\CoupangPDF\app\app.ico"
 !define MUI_UNICON "..\CoupangPDF\app\app.ico"
@@ -45,12 +45,16 @@ Section "Install"
  SetOverwrite on
  File /r "..\CoupangPDF\*"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
+ ExecWait '"$INSTDIR\runtime\pythonw.exe" "$INSTDIR\app\shell_repair.py" "$INSTDIR"' $0
+ ${If} $0 != 0
+  MessageBox MB_ICONEXCLAMATION "이전 바로가기 정리를 완료하지 못했습니다. 프로그램을 실행하면 다시 시도합니다."
+ ${EndIf}
  CreateDirectory "$SMPROGRAMS\쿠팡 PDF 통합 도우미"
  CreateShortCut "$DESKTOP\쿠팡 PDF 통합 도우미.lnk" "$INSTDIR\CoupangPDF.exe" "" "$INSTDIR\CoupangPDF.exe" 0
  CreateShortCut "$SMPROGRAMS\쿠팡 PDF 통합 도우미\쿠팡 PDF 통합 도우미.lnk" "$INSTDIR\CoupangPDF.exe" "" "$INSTDIR\CoupangPDF.exe" 0
  CreateShortCut "$SMPROGRAMS\쿠팡 PDF 통합 도우미\제거.lnk" "$INSTDIR\Uninstall.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio" "DisplayName" "쿠팡 PDF 통합 도우미"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio" "DisplayVersion" "2.1.0"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio" "DisplayVersion" "2.1.1"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio" "DisplayIcon" "$INSTDIR\CoupangPDF.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio" "UninstallString" '"$INSTDIR\Uninstall.exe"'

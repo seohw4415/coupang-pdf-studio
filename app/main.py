@@ -12,6 +12,12 @@ def boot():
     app.setFont(QFont('맑은 고딕' if os.name=='nt' else 'Noto Sans CJK KR',10))
     app.setWindowIcon(QIcon(str(Path(__file__).with_name('app.ico'))))
     w=Window();w.show()
+    if os.name=='nt':
+        import subprocess
+        install_root=Path(os.environ.get('COUPANG_INSTALL_ROOT',Path(__file__).resolve().parent.parent))
+        from update_core import VERSION
+        if not (install_root/('shell-repair-'+VERSION+'.json')).exists():
+            subprocess.Popen([sys.executable,str(Path(__file__).with_name('shell_repair.py')),str(install_root)],creationflags=0x08000000)
     from PySide6.QtCore import QTimer
     def ready():
         token=os.environ.get('COUPANG_READY_FILE')

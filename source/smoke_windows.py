@@ -8,8 +8,11 @@ import update_core as u
 root=Path(tempfile.gettempdir())/'CPDF_Smoke_한글'
 if root.exists():shutil.rmtree(root)
 installer=repo/f'output/CoupangPDF_Setup_{u.VERSION}.exe'
+from verify_shell_windows import seed_legacy,verify_shell
+seed_legacy(root,installer)
 subprocess.run([str(installer),'/S','/D='+str(root)],check=True,timeout=120)
 assert (root/'CoupangPDF.exe').is_file(),list(root.iterdir())
+verify_shell(root,installer)
 
 def wait_until(fn,seconds=50):
     deadline=time.monotonic()+seconds
