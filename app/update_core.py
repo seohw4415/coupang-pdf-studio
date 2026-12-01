@@ -56,8 +56,8 @@ def safe_extract(archive,destination):
         infos=z.infolist();seen=set();total=0
         if len(infos)>20000:raise ValueError('파일 개수 제한을 초과했습니다.')
         for info in infos:
-            name=info.filename;p=PurePosixPath(name)
-            if not p.parts or p.parts[0] not in ('app','runtime') or p.is_absolute() or '\\' in name:
+            name=info.orig_filename;p=PurePosixPath(name)
+            if not p.parts or p.parts[0] not in ('app','runtime') or p.is_absolute() or '\\' in name or '\x00' in name:
                 raise ValueError('허용되지 않은 파일 경로입니다.')
             for part in p.parts:
                 if part in ('.','..') or ':' in part or part.endswith((' ','.')) or re.match(r'(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)',part):

@@ -1,7 +1,7 @@
 import io,json,os,sys,tempfile,unittest,zipfile,hashlib,stat
 from pathlib import Path
 from unittest.mock import patch
-sys.path.insert(0,str(Path('work/CoupangPDF/app').resolve()))
+sys.path.insert(0,str((Path('app') if Path('app/update_core.py').exists() else Path('work/CoupangPDF/app')).resolve()))
 import update_core as u
 class Response(io.BytesIO):
     url='https://github.com/'
@@ -12,7 +12,12 @@ class Tests(unittest.TestCase):
         f=io.BytesIO()
         with zipfile.ZipFile(f,'w') as z:
             for name,data in {'app/main.py':'pass','app/ui.py':'pass','app/version.json':'{"version":"2.2.0"}','runtime/pythonw.exe':'MZ'}.items():z.writestr(name,data)
-            if extra:z.writestr(*extra)
+            if extra:
+                name,data=extra
+                if isinstance(name,str):
+                    item=zipfile.ZipInfo(name);item.filename=name
+                    z.writestr(item,data)
+                else:z.writestr(name,data)
         return f.getvalue()
     def manifest(self,raw):return dict(app='CoupangPDFStudio',format=1,version='2.2.0',url='https://github.com/'+u.REPO+'/releases/download/v2.2.0/CoupangPDF_Update_2.2.0.zip',size=len(raw),sha256=hashlib.sha256(raw).hexdigest())
     def test_semver(self):self.assertGreater(u.version('2.10.0'),u.version('2.9.9'))
