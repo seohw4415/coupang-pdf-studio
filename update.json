@@ -1,9 +1,9 @@
 {
   "app": "CoupangPDFStudio",
   "format": 1,
-  "version": "2.1.0",
-  "url": "https://github.com/seohw4415/coupang-pdf-studio/releases/download/v2.1.0/CoupangPDF_Update_2.1.0.zip",
-  "sha256": "9b0fd920e2c6b329c3205bc20beb00a1cf2446154c5349f4f90f1de6008e24e4",
-  "size": 105181529,
-  "notes": "프로그램 내 업데이트 확인, 검증 후 설치, 자동 재실행 및 시작 실패 복구 기능 추가"
+  "version": "2.1.1",
+  "url": "https://github.com/seohw4415/coupang-pdf-studio/releases/download/v2.1.1/CoupangPDF_Update_2.1.1.zip",
+  "sha256": "e103d10e2f791b8ed4ca8985c3d4b18f60d75e7c584e6789a48e9f77d6cc6316",
+  "size": 105183619,
+  "notes": "설치 프로그램 한글 깨짐 수정 및 기존 시작 메뉴·바탕화면 바로가기 이름 복구"
 }
