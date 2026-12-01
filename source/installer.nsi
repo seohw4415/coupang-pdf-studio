@@ -3,7 +3,7 @@ Unicode true
 !include "x64.nsh"
 !include "WinVer.nsh"
 Name "쿠팡 PDF 통합 도우미"
-OutFile "../../output/CoupangPDF_Setup_2.1.0.exe"
+OutFile "..\..\output\CoupangPDF_Setup_2.1.0.exe"
 InstallDir "$LOCALAPPDATA\Programs\CoupangPDFStudio"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -14,8 +14,8 @@ VIAddVersionKey /LANG=1042 "ProductName" "쿠팡 PDF 통합 도우미"
 VIAddVersionKey /LANG=1042 "FileDescription" "쿠팡 PDF 통합 도우미 설치 프로그램"
 VIAddVersionKey /LANG=1042 "FileVersion" "2.1.0"
 VIAddVersionKey /LANG=1042 "LegalCopyright" "Coupang PDF Studio"
-!define MUI_ICON "../CoupangPDF/app/app.ico"
-!define MUI_UNICON "../CoupangPDF/app/app.ico"
+!define MUI_ICON "..\CoupangPDF\app\app.ico"
+!define MUI_UNICON "..\CoupangPDF\app\app.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "쿠팡 PDF 통합 도우미 설치"
 !define MUI_WELCOMEPAGE_TEXT "라벨·명세서 PDF와 납품정보 엑셀을 한 번에 정리합니다.$\r$\n$\r$\n이 설치 프로그램은 현재 사용자 계정에 프로그램과 바탕화면 바로가기를 설치합니다.$\r$\n$\r$\n이전 버전이 실행 중이면 먼저 종료해 주세요."
@@ -43,7 +43,7 @@ Section "Install"
  SetShellVarContext current
  SetOutPath "$INSTDIR"
  SetOverwrite on
- File /r "../CoupangPDF/*"
+ File /r "..\CoupangPDF\*"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  CreateDirectory "$SMPROGRAMS\쿠팡 PDF 통합 도우미"
  CreateShortCut "$DESKTOP\쿠팡 PDF 통합 도우미.lnk" "$INSTDIR\CoupangPDF.exe" "" "$INSTDIR\CoupangPDF.exe" 0

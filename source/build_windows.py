@@ -29,7 +29,7 @@ shutil.copy2(repo/'README.md',bundle/'사용방법.txt')
 shutil.copytree(repo/'source',bundle/'source',dirs_exist_ok=True)
 subprocess.run([sys.executable,str(repo/'work/source/package_release.py')],check=True)
 nsis=Path(os.environ.get('ProgramFiles(x86)','C:/Program Files (x86)'))/'NSIS/makensis.exe'
-subprocess.run([str(nsis),'/V2',str(repo/'work/source/installer.nsi')],check=True)
+subprocess.run([str(nsis),'/V2','installer.nsi'],cwd=repo/'work/source',check=True)
 with zipfile.ZipFile(repo/f'output/CoupangPDF_Source_{version}.zip','w',zipfile.ZIP_DEFLATED) as z:
     for folder in ['app','source','tests','.github']:
         for p in (repo/folder).rglob('*'):
