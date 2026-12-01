@@ -1,9 +1,9 @@
 {
   "app": "CoupangPDFStudio",
   "format": 1,
-  "version": "2.1.1",
-  "url": "https://github.com/seohw4415/coupang-pdf-studio/releases/download/v2.1.1/CoupangPDF_Update_2.1.1.zip",
-  "sha256": "e103d10e2f791b8ed4ca8985c3d4b18f60d75e7c584e6789a48e9f77d6cc6316",
-  "size": 105183619,
-  "notes": "설치 프로그램 한글 깨짐 수정 및 기존 시작 메뉴·바탕화면 바로가기 이름 복구"
+  "version": "2.2.0",
+  "url": "https://github.com/seohw4415/coupang-pdf-studio/releases/download/v2.2.0/CoupangPDF_Update_2.2.0.zip",
+  "sha256": "0998facc20f1d554203fcbe47d9b1194857400d1d21cd923111029a7ed5c0dc7",
+  "size": 105188674,
+  "notes": "라벨 이름순 A4 2×2 자동 출력 메뉴 추가. 원본 PDF 유지, 출력용 임시파일 및 작업 목록 자동 정리."
 }
