@@ -2,6 +2,13 @@
 from pathlib import Path
 import json,os
 
+def manifest_work_root():
+    """Keep standalone manifest work off the Desktop and outside versioned app files."""
+    base=os.environ.get('LOCALAPPDATA')
+    if not base:
+        base=str(Path.home()/'AppData'/'Local') if os.name=='nt' else os.environ.get('XDG_DATA_HOME',str(Path.home()/'.local/share'))
+    return Path(base)/'CoupangPDFStudio'/'ManifestJobs'
+
 class PrintSession:
     def __init__(self,folder,data):self.folder=Path(folder).resolve();self.data=data
     @classmethod

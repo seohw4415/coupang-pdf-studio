@@ -96,4 +96,18 @@ class PrintPage(unittest.TestCase):
             w.manifest_panel.finished();self.assertTrue(s.active)
             w.manifest_panel.confirm_fallback();self.assertFalse(s.active);self.assertEqual(w.manifest_panel.table.rowCount(),0)
             w.close();w.deleteLater()
+    def test_standalone_manifest_uses_appdata_and_restores(self):
+        from unittest.mock import patch
+        from ui import Window
+        with tempfile.TemporaryDirectory() as folder:
+            base=Path(folder);source=base/'input.pdf';source.write_bytes(b'unchanged input')
+            with patch.dict(os.environ,{'LOCALAPPDATA':str(base/'AppData')}),patch('processor.desktop',side_effect=AssertionError('Desktop must not be used')):
+                w=Window();w.manifest_panel.add_paths([str(source)])
+                stored=w.session.folder
+                self.assertTrue(stored.is_relative_to(base/'AppData'/'CoupangPDFStudio'/'ManifestJobs'))
+                self.assertTrue((stored/'명세서'/'input.pdf').exists());self.assertEqual(source.read_bytes(),b'unchanged input')
+                self.assertEqual(len(list(base.glob('쿠팡_명세서_*'))),0)
+                w.close();w.deleteLater()
+                restored=Window();self.assertEqual(restored.session.folder,stored);self.assertEqual(len(restored.manifest_panel.items()),1)
+                restored.print_panel.settings.remove('print/active_folder');restored.close();restored.deleteLater()
 if __name__=='__main__':unittest.main()

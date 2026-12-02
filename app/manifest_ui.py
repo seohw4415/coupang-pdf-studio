@@ -4,8 +4,8 @@ import shutil,time
 from PySide6.QtCore import QThread,Signal
 from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QFileDialog,QTableWidget,QTableWidgetItem,QHeaderView,QMessageBox
 from manifest_core import build_manifest,submit_manifest
-from processor import desktop,unique
-from print_session import PrintSession
+from processor import unique
+from print_session import PrintSession,manifest_work_root
 
 class ManifestWorker(QThread):
     status=Signal(str)
@@ -75,7 +75,7 @@ class ManifestPanel(QWidget):
             if not s or not s.active:
                 if self.window.files:
                     QMessageBox.information(self,'입력 목록 확인','PDF 통합 처리의 대기 파일을 먼저 처리하거나 비워 주세요.');return
-                root=Path(self.window.output_root or desktop());root.mkdir(parents=True,exist_ok=True)
+                root=Path(self.window.output_root or manifest_work_root());root.mkdir(parents=True,exist_ok=True)
                 folder=root/('쿠팡_명세서_'+datetime.now().strftime('%Y%m%d_%H%M%S_%f'));folder.mkdir()
                 s=PrintSession.create({'folder':str(folder),'records':[],'counts':{'라벨':0,'명세서':0},'excel':False})
                 self.window.session=s
