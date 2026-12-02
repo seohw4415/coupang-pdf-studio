@@ -105,7 +105,7 @@ class Worker(QThread):
 
 class Window(QMainWindow):
     def __init__(self,output_root=None):
-        super().__init__();self.output_root=output_root;self.files=[];self.busy=False;self.results_mode=False;self.last_folder=None;self.worker=None;self.pending_print=False
+        super().__init__();self.output_root=output_root;self.files=[];self.busy=False;self.results_mode=False;self.last_folder=None;self.worker=None;self.pending_print=False;self.session=None
         self.setWindowTitle('쿠팡 PDF 통합 도우미');self.resize(1250,830);self.setMinimumSize(1080,730);self.setStyleSheet(STYLE);self.setAcceptDrops(True)
         outer=QWidget();self.setCentralWidget(outer);ol=QVBoxLayout(outer);ol.setContentsMargins(24,24,24,24)
         shell=QFrame();shell.setObjectName('shell');ol.addWidget(shell)
@@ -115,6 +115,7 @@ class Window(QMainWindow):
         tiny=label('PDF STUDIO','sideSmall');tiny.setAlignment(Qt.AlignCenter);sl.addWidget(tiny);sl.addSpacing(20)
         self.pdf_nav=button('PDF\n통합 처리',lambda:self.show_page(0),'nav');self.pdf_nav.setCheckable(True);self.pdf_nav.setChecked(True);sl.addWidget(self.pdf_nav)
         self.print_nav=button('2×2\n자동 출력',lambda:self.show_page(1),'nav');self.print_nav.setCheckable(True);sl.addWidget(self.print_nav)
+        self.manifest_nav=button('명세서\n자동 출력',lambda:self.show_page(2),'nav');self.manifest_nav.setCheckable(True);sl.addWidget(self.manifest_nav)
         self.side_open=button('저장\n폴더',self.open_folder,'nav');sl.addWidget(self.side_open);sl.addStretch();sl.addWidget(button('사용\n안내',self.help,'nav'));sl.addWidget(label('  v'+VERSION,'sideSmall'));body.addWidget(side)
         center=QWidget();cl=QVBoxLayout(center);cl.setContentsMargins(25,25,25,24);cl.setSpacing(15);self.pages=QStackedWidget();self.pages.addWidget(center);body.addWidget(self.pages,1)
         head=QHBoxLayout();titles=QVBoxLayout();titles.setSpacing(3);titles.addWidget(label('JARDIN  /  DOCUMENT WORKSPACE','eyebrow'));titles.addWidget(label('쿠팡 PDF 통합 도우미','title'));head.addLayout(titles);head.addStretch();badge=label('●  내 PC에서 안전하게 처리','badge');head.addWidget(badge,0,Qt.AlignTop);cl.addLayout(head)
@@ -137,7 +138,7 @@ class Window(QMainWindow):
         for title,desc in [('01   라벨 폴더','센터명_TRUCK_001(라벨).pdf'),('02   명세서 폴더','센터명_TRUCK_001(명세서).pdf'),('03   납품정보 엑셀','센터 · P/T 수량 · 예약시간 · 주소')]:
             rl.addWidget(label(title,'detailTitle'));rl.addWidget(label(desc,'muted',True))
         rl.addStretch()
-        note=label('작업이 끝나면 입력 목록은 비워집니다.\n다음에는 새 PDF만 넣어 주세요.','sub',True);rl.addWidget(note)
+        note=label('라벨 출력 후에도 작업을 유지합니다.\n명세서 출력까지 끝나면 정리됩니다.','sub',True);rl.addWidget(note)
         self.open_btn=button('결과 폴더 열기',self.open_folder);self.open_btn.setEnabled(False);rl.addWidget(self.open_btn)
         rl.addWidget(label('원래 폴더의 PDF는 그대로 유지됩니다.\n명세서가 있을 때 엑셀이 생성됩니다.','muted',True))
         self.update_status=label('현재 버전 v'+VERSION,'muted',True);rl.addWidget(self.update_status)
@@ -145,16 +146,59 @@ class Window(QMainWindow):
         self.updater=UpdateController(self,self.update_button,self.update_status)
         from print_ui import PrintPanel
         self.print_panel=PrintPanel(self);self.pages.addWidget(self.print_panel);self.sync_run_label()
+        from manifest_ui import ManifestPanel
+        self.manifest_panel=ManifestPanel(self);self.pages.addWidget(self.manifest_panel);self.restore_session()
     def show_page(self,index):
-        self.pages.setCurrentIndex(index);self.pdf_nav.setChecked(index==0);self.print_nav.setChecked(index==1);self.right.setVisible(index==0)
+        self.pages.setCurrentIndex(index);self.pdf_nav.setChecked(index==0);self.print_nav.setChecked(index==1);self.manifest_nav.setChecked(index==2);self.right.setVisible(index==0)
         if index==1:self.print_panel.refresh()
+        if index==2:self.manifest_panel.refresh()
+    def has_pending_session(self):return bool(self.session and self.session.active)
+    def remember_session(self):
+        self.last_folder=str(self.session.folder);self.open_btn.setEnabled(True);self.location.setText(self.session.folder.name)
+        self.print_panel.settings.setValue('print/active_folder',self.last_folder)
+    def restore_session(self):
+        folder=self.print_panel.settings.value('print/active_folder','')
+        if not folder:return
+        try:
+            from print_session import PrintSession
+            session=PrintSession.load(folder)
+            if not session.active:return
+            self.session=session;self.files=[Path(p) for p in session.data['sources']];self.results_mode=True
+            self.print_panel.accept_result(session.data['result'])
+            self.print_panel.sent=session.data['labels']=='sent'
+            if session.data['labels']=='uncertain':self.print_panel.run.setText('대기열 확인 후 다시 출력')
+            elif self.print_panel.sent:self.print_panel.run.setText('인쇄 전송 완료')
+            self.remember_session();self.print_panel.refresh();self.manifest_panel.refresh();self.run_btn.setEnabled(False)
+            records=session.data['result']['records'];self.table.setRowCount(len(records))
+            for n,r in enumerate(records):self.set_row(n,[r.get('output','').split('/')[0],Path(r.get('output',r.get('file',''))).name,'—',r['status']])
+            self.table_title.setText('진행 중인 작업 결과')
+            self.set_status('이전 출력 작업을 복원했습니다. 남은 명세서 또는 라벨 출력을 진행하세요.')
+        except Exception as exc:self.set_status('이전 작업을 불러오지 못했습니다: '+str(exc))
+    def finish_session(self):
+        if not self.session:return
+        try:finished=self.session.finish_if_ready()
+        except Exception as exc:
+            QMessageBox.warning(self,'작업 정리 확인',str(exc));return
+        if not finished:
+            if self.session.data['labels']=='sent' and hasattr(self,'manifest_panel'):
+                self.print_panel.status.setText('라벨 전송 완료 · 명세서 출력까지 목록과 임시파일을 유지합니다.')
+            return
+        self.files=[];self.results_mode=False;self.table_title.setText('처리할 파일');self.refresh()
+        self.print_panel.items=[];self.print_panel.refresh();self.manifest_panel.refresh()
+        self.print_panel.settings.remove('print/active_folder')
+        message='모든 인쇄 전송 완료 · 작업 목록과 출력용 임시파일 정리 완료. 원본·추출 결과·명세서 통합 PDF는 보존됩니다.'
+        self.set_status(message);self.print_panel.status.setText(message);self.manifest_panel.status.setText(message)
     def sync_run_label(self):
         if not self.busy:self.run_btn.setText('추출하고 자동 출력  →' if hasattr(self,'print_panel') and self.print_panel.auto.isChecked() else '추출하고 바탕화면에 저장  →')
     def set_status(self,text):self.status.setText(text)
     def dragEnterEvent(self,e):
         if not self.busy and e.mimeData().hasUrls():e.acceptProposedAction()
     def dropEvent(self,e):
-        if not self.busy:self.add_files([u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]);e.acceptProposedAction()
+        if not self.busy:
+            paths=[u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
+            if self.pages.currentIndex()==2:self.manifest_panel.add_paths(paths)
+            else:self.add_files(paths)
+            e.acceptProposedAction()
     def choose(self):
         paths,_=QFileDialog.getOpenFileNames(self,'원본 PDF 추가','','PDF 파일 (*.pdf *.PDF)');self.add_files(paths)
     def kind(self,name):
@@ -162,6 +206,8 @@ class Window(QMainWindow):
         except ValueError:return '미분류'
     def add_files(self,paths):
         if self.busy:return
+        if self.has_pending_session():
+            QMessageBox.information(self,'진행 중인 출력 작업','현재 명세서 출력까지 마친 뒤 새 통합 처리를 시작해 주세요. 명세서 추가는 명세서 자동 출력 메뉴에서 가능합니다.');return
         accepted=[];rejected=[]
         for raw in paths:
             p=Path(raw)
@@ -182,7 +228,7 @@ class Window(QMainWindow):
             except OSError:size='이동됨'
             self.set_row(n,[kinds[n],p.name,size,'대기' if kinds[n]!='미분류' else '이름 확인'])
         for w,n in zip(self.metric_labels,[len(self.files),kinds.count('라벨'),kinds.count('명세서')]):w.setText(str(n))
-        self.run_btn.setEnabled(bool(self.files) and not self.busy);self.progress.setValue(0)
+        self.run_btn.setEnabled(bool(self.files) and not self.busy and not self.has_pending_session());self.progress.setValue(0)
     def set_row(self,n,values,tip=''):
         for c,value in enumerate(values):
             item=QTableWidgetItem(str(value));item.setToolTip(tip or str(value))
@@ -193,6 +239,8 @@ class Window(QMainWindow):
             self.table.setItem(n,c,item)
     def clear(self):
         if self.busy:return
+        if self.has_pending_session():
+            QMessageBox.information(self,'출력 작업 유지','명세서 출력까지 끝나면 작업 목록과 임시파일이 자동 정리됩니다.');return
         self.files=[];self.results_mode=False;self.table_title.setText('처리할 파일');self.refresh();self.set_status('목록을 비웠습니다. 새 PDF를 넣어 주세요.')
     def remove_selected(self):
         if self.busy:return
@@ -203,11 +251,12 @@ class Window(QMainWindow):
         self.busy=value;self.drop.enabled=not value
         self.update_button.setEnabled(not value and not self.updater.running())
         for w in [self.drop.pick,self.clear_btn,self.remove_btn]:w.setEnabled(not value)
-        self.run_btn.setEnabled(not value and bool(self.files));self.run_btn.setText('작업 중입니다…' if value else '추출하고 바탕화면에 저장  →')
+        self.run_btn.setEnabled(not value and bool(self.files) and not self.has_pending_session());self.run_btn.setText('작업 중입니다…' if value else '추출하고 바탕화면에 저장  →')
         if hasattr(self,'print_panel'):self.print_panel.lock(value)
+        if hasattr(self,'manifest_panel'):self.manifest_panel.lock(value)
         self.sync_run_label()
     def start(self):
-        if self.busy or not self.files:return
+        if self.busy or not self.files or self.has_pending_session():return
         if self.print_panel.auto.isChecked() and any(self.kind(p.name)=='라벨' for p in self.files):
             try:self.print_panel.validate()
             except Exception as exc:
@@ -221,14 +270,17 @@ class Window(QMainWindow):
         item=self.table.item(n-1,3)
         if item:item.setText(record['status']);item.setToolTip(record.get('message',''))
     def on_done(self,result):
-        self.print_panel.accept_result(result);self.pending_print=self.print_panel.auto.isChecked() and bool(self.print_panel.selected())
+        if result['folder']:
+            from print_session import PrintSession
+            self.session=PrintSession.create(result,self.files);self.remember_session()
+        self.print_panel.accept_result(result);self.manifest_panel.refresh();self.pending_print=self.print_panel.auto.isChecked() and bool(self.print_panel.selected())
         records=result['records'];self.table.setRowCount(len(records))
         for n,r in enumerate(records):self.set_row(n,[self.kind(r['file']),r.get('output',r['file']).split('/')[-1],'—',r['status']],r.get('message') or r.get('output',''))
-        self.files=[];self.results_mode=True;self.table_title.setText('이번 작업 결과')
+        self.results_mode=True;self.table_title.setText('이번 작업 결과')
         self.last_folder=result['folder'];self.open_btn.setEnabled(bool(self.last_folder))
         if self.last_folder:self.location.setText(Path(self.last_folder).name)
         failed=sum(r['status']=='실패' for r in records);warn=sum(r['status']=='확인 필요' for r in records)
-        self.set_status(f'라벨 {result["counts"]["라벨"]}개 · 명세서 {result["counts"]["명세서"]}개 저장 / 실패 {failed}개 · 확인 필요 {warn}개'+('  |  새 PDF를 넣으면 다음 작업을 시작합니다.' if self.last_folder else '  |  파일 내용을 확인해 주세요.'))
+        self.set_status(f'라벨 {result["counts"]["라벨"]}개 · 명세서 {result["counts"]["명세서"]}개 저장 / 실패 {failed}개 · 확인 필요 {warn}개'+('  |  명세서 자동 출력까지 마치면 목록이 정리됩니다.' if self.last_folder else '  |  파일 내용을 확인해 주세요.'))
     def on_failed(self,message):
         self.set_status('저장하지 못했습니다: '+message);QMessageBox.warning(self,'처리 오류',message+'\n\n입력 목록은 유지됩니다. 원인을 확인한 뒤 다시 시도해 주세요.')
     def on_finished(self):
@@ -239,7 +291,7 @@ class Window(QMainWindow):
         target=self.last_folder or str(self.output_root or desktop())
         if Path(target).exists():QDesktopServices.openUrl(QUrl.fromLocalFile(target))
     def help(self):
-        QMessageBox.information(self,'사용 안내','1. 원본 PDF를 끌어다 놓거나 파일 선택을 누르세요.\n2. 추출 버튼을 누르면 바탕화면에 결과가 저장됩니다.\n3. 다음 작업은 새 PDF를 넣으면 됩니다.\n\nTruck / Label → 라벨\nbooking / document → 명세서 + 납품정보 엑셀\n두 종류 키워드가 섞이면 명세서를 우선합니다.\n\n원본 페이지·CPLB·RC 표시는 유지됩니다.\n2×2 자동 출력 메뉴에서 라벨을 이름순으로 출력할 수 있습니다.\n출력용 임시파일과 작업 목록만 정리되며 원래 폴더의 PDF는 유지됩니다.\n스캔 이미지 PDF는 텍스트/OCR 처리가 먼저 필요합니다.\n\n오류 사유는 파일 행에 마우스를 올리거나 처리결과.txt에서 확인하세요.')
+        QMessageBox.information(self,'사용 안내','1. 원본 PDF를 끌어다 놓거나 파일 선택을 누르세요.\n2. 추출 버튼을 누르면 바탕화면에 결과가 저장됩니다.\n3. 마지막에 명세서 자동 출력 메뉴에서 출력하세요.\n4. 모든 출력 전송이 끝나면 목록과 임시파일이 정리됩니다.\n\nTruck / Label → 라벨\nbooking / document → 명세서 + 납품정보 엑셀\n두 종류 키워드가 섞이면 명세서를 우선합니다.\n\n원본 페이지·CPLB·RC 표시는 유지됩니다.\n2×2 자동 출력 메뉴에서 라벨을 이름순으로 출력할 수 있습니다.\n출력용 임시파일과 작업 목록만 정리되며 원래 폴더의 PDF는 유지됩니다.\n스캔 이미지 PDF는 텍스트/OCR 처리가 먼저 필요합니다.\n\n오류 사유는 파일 행에 마우스를 올리거나 처리결과.txt에서 확인하세요.')
     def closeEvent(self,e):
         if self.updater.running():
             QMessageBox.information(self,'업데이트 확인 중','업데이트 확인 또는 다운로드가 끝난 뒤 닫아 주세요.');e.ignore();return

@@ -2,6 +2,7 @@
 from pathlib import Path
 import json,os,re,subprocess,tempfile,uuid
 import fitz
+from contextlib import nullcontext
 
 def name_key(path):
     return [int(x) if x.isdigit() else x.casefold() for x in re.split(r'(\d+)',Path(path).name)]
@@ -30,7 +31,7 @@ def make_2x2(files,destination):
         out.save(destination,garbage=4,deflate=True)
         return len(out)
 
-def print_batch(items,folder,sumatra,printer,progress=None,runner=None):
+def print_batch(items,folder,sumatra,printer,progress=None,runner=None,spool_path=None):
     """Success is Sumatra exit 0, not confirmation of physical paper output."""
     runner=runner or subprocess.run
     exe=Path(sumatra)
@@ -44,8 +45,9 @@ def print_batch(items,folder,sumatra,printer,progress=None,runner=None):
         temp=journal.with_suffix('.tmp');temp.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8');os.replace(temp,journal)
     save()
     try:
-        with tempfile.TemporaryDirectory(prefix='coupang_print_') as work:
-            merged=Path(work)/'2x2_print.pdf'
+        with (nullcontext(None) if spool_path else tempfile.TemporaryDirectory(prefix='coupang_print_')) as work:
+            merged=Path(spool_path) if spool_path else Path(work)/'2x2_print.pdf'
+            if merged.exists():merged.unlink()
             if progress:progress('이름순으로 A4 2×2 출력물을 준비하고 있습니다…')
             report['sheets']=make_2x2([i['path'] for i in items],merged)
             report['state']='전송 중';save()

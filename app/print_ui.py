@@ -6,10 +6,10 @@ from print_core import find_sumatra,name_key,print_batch
 
 class PrintWorker(QThread):
     status=Signal(str)
-    def __init__(self,items,folder,exe,printer):
-        super().__init__();self.args=(items,folder,exe,printer);self.result=None;self.error=None
+    def __init__(self,items,folder,exe,printer,spool=None):
+        super().__init__();self.args=(items,folder,exe,printer);self.spool=spool;self.result=None;self.error=None
     def run(self):
-        try:self.result=print_batch(*self.args,progress=self.status.emit)
+        try:self.result=print_batch(*self.args,progress=self.status.emit,spool_path=self.spool)
         except Exception as exc:self.error=str(exc)
 
 class PrintPanel(QWidget):
@@ -20,7 +20,7 @@ class PrintPanel(QWidget):
         title=QLabel('2×2 자동 출력');title.setObjectName('title');layout.addWidget(title)
         intro=QLabel('PDF 통합 처리에서 추출한 라벨만 이름순으로 출력합니다.\nA4 한 장에 4페이지 · 왼쪽 위 → 오른쪽 위 → 왼쪽 아래 → 오른쪽 아래');intro.setWordWrap(True);layout.addWidget(intro)
         self.auto=QCheckBox('추출이 끝나면 자동 출력');self.auto.setChecked(self.settings.value('print/auto',True,type=bool));layout.addWidget(self.auto)
-        note=QLabel('출력 후 작업 목록과 출력용 임시파일은 자동으로 정리됩니다.\n원래 폴더의 PDF와 추출 결과 PDF·엑셀은 그대로 보관합니다.');note.setWordWrap(True);note.setObjectName('muted');layout.addWidget(note)
+        note=QLabel('라벨 출력 후 목록과 임시파일을 유지합니다. 명세서 출력까지 끝나면 정리됩니다.\n원래 폴더의 PDF와 추출 결과 PDF·엑셀은 그대로 보관합니다.');note.setWordWrap(True);note.setObjectName('muted');layout.addWidget(note)
         row=QHBoxLayout();row.addWidget(QLabel('출력 도구'));self.exe=QLineEdit(self.settings.value('print/sumatra','') or find_sumatra());self.exe.setPlaceholderText('SumatraPDF.exe 위치');row.addWidget(self.exe,1);self.browse=QPushButton('찾기');self.browse.clicked.connect(self.choose);row.addWidget(self.browse);layout.addLayout(row)
         self.printer=QLabel();layout.addWidget(self.printer)
         tip=QLabel('프린터 설정: A4 · 세로 · 한 면에 1페이지로 설정하세요.\n이미 4칸으로 배치하므로 프린터의 4-in-1 기능은 끄세요.');tip.setWordWrap(True);tip.setObjectName('sub');layout.addWidget(tip)
@@ -61,18 +61,24 @@ class PrintPanel(QWidget):
             if QMessageBox.question(self,'중복 출력 확인','프린터 대기열과 실제 출력물을 확인하셨나요? 이번 작업 전체를 다시 전송합니다.',QMessageBox.Yes|QMessageBox.No)!=QMessageBox.Yes:return
         try:self.validate()
         except Exception as exc:QMessageBox.warning(self,'출력 설정 확인',str(exc));return
+        session=self.window.session
+        if session:
+            session.data['labels']='sending';session.save()
         self.window.lock(True);self.status.setText('출력을 준비하고 있습니다…')
-        self.worker=PrintWorker(self.selected(),self.folder,self.exe.text().strip(),self.printer_name())
+        self.worker=PrintWorker(self.selected(),self.folder,self.exe.text().strip(),self.printer_name(),session.spool if session else None)
         self.worker.status.connect(self.status.setText);self.worker.finished.connect(self.finished);self.worker.start()
     def finished(self):
         self.window.lock(False)
         if self.worker.error:
-            self.status.setText('출력 확인 필요 · 원본은 보존했습니다.')
+            if self.window.session:
+                self.window.session.data['labels']='uncertain';self.window.session.save()
+            self.status.setText('출력 확인 필요 · 목록과 임시파일을 유지합니다.')
             QMessageBox.warning(self,'출력 확인 필요',self.worker.error)
             # Require explicit user action for retry, never automatic resend.
             self.run.setText('대기열 확인 후 다시 출력')
         else:
             self.sent=True;report=self.worker.result
-            self.items=[]
-            self.status.setText(f"인쇄 전송 완료 · PDF {len(report['order'])}개 / A4 {report['sheets']}장\n목록·출력용 임시파일 정리 완료. 실제 출력물은 프린터에서 확인해 주세요.")
-            self.run.setText('인쇄 전송 완료');self.refresh()
+            if self.window.session:
+                self.window.session.data['labels']='sent';self.window.session.save()
+            self.status.setText(f"인쇄 전송 완료 · PDF {len(report['order'])}개 / A4 {report['sheets']}장\n목록 유지 · 마지막에 명세서 자동 출력을 진행해 주세요.")
+            self.run.setText('인쇄 전송 완료');self.refresh();self.window.finish_session()

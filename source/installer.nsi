@@ -3,16 +3,16 @@
 !include "x64.nsh"
 !include "WinVer.nsh"
 Name "쿠팡 PDF 통합 도우미"
-OutFile "..\..\output\CoupangPDF_Setup_2.2.0.exe"
+OutFile "..\..\output\CoupangPDF_Setup_2.3.0.exe"
 InstallDir "$LOCALAPPDATA\Programs\CoupangPDFStudio"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 32
-BrandingText "쿠팡 PDF 통합 도우미 2.2.0"
-VIProductVersion "2.2.0.0"
+BrandingText "쿠팡 PDF 통합 도우미 2.3.0"
+VIProductVersion "2.3.0.0"
 VIAddVersionKey /LANG=1042 "ProductName" "쿠팡 PDF 통합 도우미"
 VIAddVersionKey /LANG=1042 "FileDescription" "쿠팡 PDF 통합 도우미 설치 프로그램"
-VIAddVersionKey /LANG=1042 "FileVersion" "2.2.0"
+VIAddVersionKey /LANG=1042 "FileVersion" "2.3.0"
 VIAddVersionKey /LANG=1042 "LegalCopyright" "Coupang PDF Studio"
 !define MUI_ICON "..\CoupangPDF\app\app.ico"
 !define MUI_UNICON "..\CoupangPDF\app\app.ico"
@@ -54,7 +54,7 @@ Section "Install"
  CreateShortCut "$SMPROGRAMS\쿠팡 PDF 통합 도우미\쿠팡 PDF 통합 도우미.lnk" "$INSTDIR\CoupangPDF.exe" "" "$INSTDIR\CoupangPDF.exe" 0
  CreateShortCut "$SMPROGRAMS\쿠팡 PDF 통합 도우미\제거.lnk" "$INSTDIR\Uninstall.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio" "DisplayName" "쿠팡 PDF 통합 도우미"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio" "DisplayVersion" "2.2.0"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio" "DisplayVersion" "2.3.0"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio" "DisplayIcon" "$INSTDIR\CoupangPDF.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CoupangPDFStudio" "UninstallString" '"$INSTDIR\Uninstall.exe"'

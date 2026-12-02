@@ -32,6 +32,12 @@ class Printing(unittest.TestCase):
         r=print_batch([{'path':str(p)}],self.root,self.exe,'printer',runner=run)
         self.assertEqual(len(calls),1);self.assertFalse(Path(calls[0][-1]).exists());self.assertEqual(p.read_bytes(),before)
         self.assertEqual(r['state'],'전송 완료')
+    def test_workflow_spool_retained_after_success_and_failure(self):
+        p=self.pdf('label.pdf',1);spool=self.root/'labels-spool.pdf'
+        print_batch([{'path':str(p)}],self.root,self.exe,'printer',spool_path=spool,runner=lambda *a,**k:SimpleNamespace(returncode=0))
+        self.assertTrue(spool.exists())
+        with self.assertRaises(RuntimeError):print_batch([{'path':str(p)}],self.root,self.exe,'printer',spool_path=spool,runner=lambda *a,**k:SimpleNamespace(returncode=1))
+        self.assertTrue(spool.exists());self.assertTrue(p.exists())
     def test_failure_preserves_source_removes_temporary(self):
         p=self.pdf('center1.pdf',1);calls=[]
         def run(cmd,**kw):calls.append(cmd);return SimpleNamespace(returncode=1)
@@ -59,13 +65,35 @@ class PrintPage(unittest.TestCase):
         cls.app=QApplication.instance() or QApplication([])
     @classmethod
     def tearDownClass(cls):cls.tmp.cleanup()
-    def test_labels_only_and_success_clears_queue(self):
+    def test_labels_only_retained_until_manifest_done(self):
         from ui import Window
         w=Window();p=w.print_panel
         result={'folder':self.tmp.name,'records':[{'output':'라벨/A.pdf','status':'완료'},{'output':'명세서/B.pdf','status':'완료'},{'output':'라벨/C.pdf','status':'실패'}]}
+        from print_session import PrintSession
+        w.session=PrintSession.create(result);w.session.spool.write_bytes(b'spool')
         p.accept_result(result);self.assertEqual(len(p.selected()),1)
         self.assertEqual(Path(p.selected()[0]['path']).name,'A.pdf')
         p.worker=SimpleNamespace(error=None,result={'order':['A.pdf'],'sheets':1})
-        p.finished();self.assertEqual(p.items,[]);self.assertEqual(p.table.rowCount(),0);self.assertFalse(p.run.isEnabled())
+        p.finished();self.assertEqual(len(p.items),1);self.assertFalse(p.run.isEnabled())
+        self.assertTrue(w.session.spool.exists());self.assertTrue(w.session.active)
+        w.session.items('명세서')[0]['state']='sent';w.finish_session()
+        self.assertEqual(p.items,[]);self.assertFalse(w.session.active)
+        self.assertFalse((w.session.folder/'.coupang-print-work/labels.pdf').exists())
         w.close();w.deleteLater()
+    def test_partial_manifest_success_retained_and_retry_skips_sent(self):
+        from ui import Window
+        from print_session import PrintSession
+        with tempfile.TemporaryDirectory() as folder:
+            w=Window();s=PrintSession.create({'folder':folder,'records':[{'output':'명세서/A.pdf','status':'완료'},{'output':'명세서/B.pdf','status':'완료'}]})
+            w.session=s
+            for i in s.items('명세서'):i['state']='sending'
+            good=str(s.path(s.items('명세서')[0]));bad=str(s.path(s.items('명세서')[1]))
+            w.manifest_panel.worker=SimpleNamespace(do_print=True,error=None,result={'ok':[good],'failed':[bad],'delivery':'sent'})
+            w.manifest_panel.finished()
+            self.assertEqual([i['state'] for i in s.items('명세서')],['sent','error']);self.assertTrue(s.active)
+            s.items('명세서')[1]['state']='sending'
+            w.manifest_panel.worker=SimpleNamespace(do_print=True,error=None,result={'ok':[bad],'failed':[],'delivery':'uncertain'})
+            w.manifest_panel.finished();self.assertTrue(s.active)
+            w.manifest_panel.confirm_fallback();self.assertFalse(s.active);self.assertEqual(w.manifest_panel.table.rowCount(),0)
+            w.close();w.deleteLater()
 if __name__=='__main__':unittest.main()
