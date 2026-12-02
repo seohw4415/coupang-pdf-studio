@@ -1,9 +1,9 @@
 {
   "app": "CoupangPDFStudio",
   "format": 1,
-  "version": "2.3.0",
-  "url": "https://github.com/seohw4415/coupang-pdf-studio/releases/download/v2.3.0/CoupangPDF_Update_2.3.0.zip",
-  "sha256": "726b3414d45b27bdaf11b455732a8a046882bf763e1640cc35d4a25f7f998082",
-  "size": 105199172,
-  "notes": "명세서 자동 출력 v12 통합: QR·출입확인·업체보관·쿠팡제출 정렬 및 채번. 마지막 명세서 출력까지 목록·임시파일 유지, 재실행 시 작업 복원."
+  "version": "2.3.1",
+  "url": "https://github.com/seohw4415/coupang-pdf-studio/releases/download/v2.3.1/CoupangPDF_Update_2.3.1.zip",
+  "sha256": "52f9706b304481e2ae7be81665403c9d8ee060094daa8b864b99cdf7f904aed0",
+  "size": 105199376,
+  "notes": "명세서 단독 출력 작업 폴더를 프로그램 내부 저장소로 변경하여 바탕화면 폴더 생성 방지. 출력·복원·원본 보존 유지."
 }
