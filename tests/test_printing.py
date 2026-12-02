@@ -104,7 +104,7 @@ class PrintPage(unittest.TestCase):
             with patch.dict(os.environ,{'LOCALAPPDATA':str(base/'AppData')}),patch('processor.desktop',side_effect=AssertionError('Desktop must not be used')):
                 w=Window();w.manifest_panel.add_paths([str(source)])
                 stored=w.session.folder
-                self.assertTrue(stored.is_relative_to(base/'AppData'/'CoupangPDFStudio'/'ManifestJobs'))
+                self.assertTrue(stored.is_relative_to((base/'AppData'/'CoupangPDFStudio'/'ManifestJobs').resolve()))
                 self.assertTrue((stored/'명세서'/'input.pdf').exists());self.assertEqual(source.read_bytes(),b'unchanged input')
                 self.assertEqual(len(list(base.glob('쿠팡_명세서_*'))),0)
                 w.close();w.deleteLater()
