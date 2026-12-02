@@ -1,9 +1,9 @@
 {
   "app": "CoupangPDFStudio",
   "format": 1,
-  "version": "2.2.0",
-  "url": "https://github.com/seohw4415/coupang-pdf-studio/releases/download/v2.2.0/CoupangPDF_Update_2.2.0.zip",
-  "sha256": "0998facc20f1d554203fcbe47d9b1194857400d1d21cd923111029a7ed5c0dc7",
-  "size": 105188674,
-  "notes": "라벨 이름순 A4 2×2 자동 출력 메뉴 추가. 원본 PDF 유지, 출력용 임시파일 및 작업 목록 자동 정리."
+  "version": "2.3.0",
+  "url": "https://github.com/seohw4415/coupang-pdf-studio/releases/download/v2.3.0/CoupangPDF_Update_2.3.0.zip",
+  "sha256": "726b3414d45b27bdaf11b455732a8a046882bf763e1640cc35d4a25f7f998082",
+  "size": 105199172,
+  "notes": "명세서 자동 출력 v12 통합: QR·출입확인·업체보관·쿠팡제출 정렬 및 채번. 마지막 명세서 출력까지 목록·임시파일 유지, 재실행 시 작업 복원."
 }
