@@ -1,8 +1,8 @@
 from pathlib import Path
-from PySide6.QtCore import QThread,Signal,QSettings
+from PySide6.QtCore import QThread,Signal,QSettings,Qt
 from PySide6.QtPrintSupport import QPrinterInfo
 from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QCheckBox,QLineEdit,QFileDialog,QTableWidget,QTableWidgetItem,QHeaderView,QMessageBox
-from print_core import find_sumatra,name_key,print_batch
+from print_core import find_sumatra,name_key,print_batch,count_2x2_sheets
 
 class PrintWorker(QThread):
     status=Signal(str)
@@ -22,6 +22,9 @@ class PrintPanel(QWidget):
         self.auto=QCheckBox('추출이 끝나면 자동 출력');self.auto.setChecked(self.settings.value('print/auto',True,type=bool));layout.addWidget(self.auto)
         note=QLabel('라벨 출력 후 목록과 임시파일을 유지합니다. 명세서 출력까지 끝나면 정리됩니다.\n원래 폴더의 PDF와 추출 결과 PDF·엑셀은 그대로 보관합니다.');note.setWordWrap(True);note.setObjectName('muted');layout.addWidget(note)
         row=QHBoxLayout();row.addWidget(QLabel('출력 도구'));self.exe=QLineEdit(self.settings.value('print/sumatra','') or find_sumatra());self.exe.setPlaceholderText('SumatraPDF.exe 위치');row.addWidget(self.exe,1);self.browse=QPushButton('찾기');self.browse.clicked.connect(self.choose);row.addWidget(self.browse);layout.addLayout(row)
+        self.sheet_total=QLabel();self.sheet_total.setAlignment(Qt.AlignRight|Qt.AlignVCenter)
+        self.sheet_total.setStyleSheet('QLabel { background: #fff0e9; color: #a83b1c; border: 1px solid #efd5c9; border-radius: 9px; padding: 10px 16px; font-size: 16px; font-weight: 600; }')
+        self.sheet_total.setWordWrap(True);layout.addWidget(self.sheet_total)
         self.printer=QLabel();layout.addWidget(self.printer)
         tip=QLabel('프린터 설정: A4 · 세로 · 한 면에 1페이지로 설정하세요.\n이미 4칸으로 배치하므로 프린터의 4-in-1 기능은 끄세요.');tip.setWordWrap(True);tip.setObjectName('sub');layout.addWidget(tip)
         self.table=QTableWidget(0,2);self.table.setHorizontalHeaderLabels(['순서','추출 파일명']);self.table.horizontalHeader().setSectionResizeMode(1,QHeaderView.Stretch);self.table.verticalHeader().hide();self.table.setEditTriggers(QTableWidget.NoEditTriggers);layout.addWidget(self.table,1)
@@ -50,6 +53,13 @@ class PrintPanel(QWidget):
         selected=self.selected();self.table.setRowCount(len(selected))
         for n,item in enumerate(selected):
             self.table.setItem(n,0,QTableWidgetItem(str(n+1)));self.table.setItem(n,1,QTableWidgetItem(Path(item['path']).name))
+        try:
+            sheets=count_2x2_sheets([i['path'] for i in selected])
+            self.sheet_total.setText(f'최종 출력 라벨 총합 : {sheets:,}장')
+            self.sheet_total.setToolTip('A4 용지 기준 · 파일마다 4페이지당 1장, 남는 페이지는 1장으로 계산합니다.\n출력 대상 라벨만 포함하며 명세서는 제외합니다.')
+        except Exception:
+            self.sheet_total.setText('최종 출력 라벨 총합 : 확인 필요')
+            self.sheet_total.setToolTip('읽을 수 없는 라벨 PDF가 있어 전체 장수를 계산하지 못했습니다. 출력 대상 파일을 확인해 주세요.')
         self.printer.setText('Windows 기본 프린터: '+(self.printer_name() or '설정되지 않음'))
         self.run.setEnabled(bool(selected) and not self.window.busy and not self.sent)
     def lock(self,busy):

@@ -14,6 +14,16 @@ def find_sumatra():
             if p.is_file():return str(p)
     return ''
 
+def count_2x2_sheets(files):
+    """Count each file separately, matching make_2x2's fresh-sheet boundary."""
+    total=0
+    for path in files:
+        with fitz.open(path) as source:
+            if source.needs_pass or not len(source):
+                raise ValueError('읽을 수 없는 PDF: '+Path(path).name)
+            total+=(len(source)+3)//4
+    return total
+
 def make_2x2(files,destination):
     """Match attached macro: A4 595x842, 12pt inset, TL/TR/BL/BR; fresh sheet per file."""
     ordered=sorted([Path(p) for p in files],key=name_key)

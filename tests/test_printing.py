@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'app'))
 import fitz
-from print_core import make_2x2,print_batch
+from print_core import make_2x2,print_batch,count_2x2_sheets
 class Printing(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name)
@@ -15,6 +15,14 @@ class Printing(unittest.TestCase):
             for n in range(count):doc.new_page().insert_text((30,30),name+' PAGE '+str(n+1))
             doc.save(p)
         return p
+    def test_sheet_count_matches_actual_output(self):
+        files=[self.pdf(f'center{i}.pdf',n) for i,n in enumerate([10,7,16,20])]
+        self.assertEqual(count_2x2_sheets(files),14)
+        self.assertEqual(make_2x2(files,self.root/'count-output.pdf'),14)
+        self.assertEqual(count_2x2_sheets([]),0)
+        # Separate files must not share a sheet, even when both have spare cells.
+        self.assertEqual(count_2x2_sheets([self.pdf('a.pdf',1),self.pdf('b.pdf',1)]),2)
+        with self.assertRaises(Exception):count_2x2_sheets(files+[self.root/'missing.pdf'])
     def test_layout_order_and_file_boundaries(self):
         ten=self.pdf('center10.pdf',1);two=self.pdf('center2.pdf',5);out=self.root/'print.pdf'
         self.assertEqual(make_2x2([ten,two],out),3)
@@ -65,6 +73,27 @@ class PrintPage(unittest.TestCase):
         cls.app=QApplication.instance() or QApplication([])
     @classmethod
     def tearDownClass(cls):cls.tmp.cleanup()
+    def test_sheet_total_refreshes_and_excludes_non_printable_items(self):
+        from print_ui import PrintPanel
+        window=SimpleNamespace(busy=False,sync_run_label=lambda:None)
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);(root/'라벨').mkdir();records=[]
+            for i,n in enumerate([10,7,16,20]):
+                path=root/'라벨'/f'{i}.pdf'
+                with fitz.open() as doc:
+                    for _ in range(n):doc.new_page()
+                    doc.save(path)
+                records.append({'output':f'라벨/{i}.pdf','status':'완료'})
+            records.extend([{'output':'명세서/missing.pdf','status':'완료'},{'output':'라벨/failed.pdf','status':'실패'}])
+            panel=PrintPanel(window);panel.accept_result({'folder':folder,'records':records})
+            self.assertEqual(panel.sheet_total.text(),'최종 출력 라벨 총합 : 14장')
+            panel.sent=True;panel.refresh()
+            self.assertEqual(panel.sheet_total.text(),'최종 출력 라벨 총합 : 14장')
+            (root/'라벨'/'0.pdf').unlink();panel.refresh()
+            self.assertIn('확인 필요',panel.sheet_total.text())
+            panel.items=[];panel.refresh()
+            self.assertEqual(panel.sheet_total.text(),'최종 출력 라벨 총합 : 0장')
+            panel.close();panel.deleteLater()
     def test_labels_only_retained_until_manifest_done(self):
         from ui import Window
         w=Window();p=w.print_panel
