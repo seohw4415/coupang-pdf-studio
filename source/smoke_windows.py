@@ -71,3 +71,16 @@ try:
 finally:
     if p.poll() is None:p.kill()
 print('WINDOWS_VERIFIED_UPDATE_AND_RESTART_PASS')
+
+# Reinstall must use the newly installed base, not a previously selected bundle.
+subprocess.run([str(installer),'/S','/D='+str(root)],check=True,timeout=120)
+assert not (root/'update-state.json').exists(), 'Reinstall kept the old active bundle'
+assert (root/'versions'/next_version).is_dir(), 'Existing update bundles should be preserved'
+p=subprocess.Popen([str(root/'runtime/pythonw.exe'),str(root/'app/desktop.py')])
+try:
+    wait_until(lambda:any(root.glob('.ready-*')))
+    stop_gui();p.wait(timeout=40)
+    assert p.returncode==0
+finally:
+    if p.poll() is None:p.kill()
+print('WINDOWS_REINSTALL_BASE_RESTART_PASS')

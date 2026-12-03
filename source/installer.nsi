@@ -44,6 +44,8 @@ Section "Install"
  SetOutPath "$INSTDIR"
  SetOverwrite on
  File /r "..\CoupangPDF\*"
+ ; Launch this installed bundle instead of an older in-app update.
+ Delete "$INSTDIR\update-state.json"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  ExecWait '"$INSTDIR\runtime\pythonw.exe" "$INSTDIR\app\shell_repair.py" "$INSTDIR"' $0
  ${If} $0 != 0
