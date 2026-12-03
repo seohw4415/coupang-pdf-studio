@@ -49,9 +49,11 @@ class PrintSession:
     def finish_if_ready(self):
         if not self.items('명세서') and not self.data.get('finish_without_manifest'):return False
         if self.data['labels']!='sent' or any(i['state']!='sent' for i in self.items('명세서')):return False
+        self.close('printed');return True
+    def close(self,reason='cleared'):
         # Remove only our known temporary PDF. Original/extracted/result PDFs stay.
         p=self.folder/'.coupang-print-work'
         if p.is_symlink():raise ValueError('작업 폴더를 정리할 수 없습니다.')
         (p/'labels.pdf').unlink(missing_ok=True)
         if p.is_dir() and not any(p.iterdir()):p.rmdir()
-        self.data['complete']=True;self.save();return True
+        self.data['complete']=True;self.data['closed_reason']=reason;self.data.pop('fallback_pending',None);self.save()

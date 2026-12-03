@@ -75,7 +75,7 @@ class PrintPage(unittest.TestCase):
     def tearDownClass(cls):cls.tmp.cleanup()
     def test_sheet_total_refreshes_and_excludes_non_printable_items(self):
         from print_ui import PrintPanel
-        window=SimpleNamespace(busy=False,sync_run_label=lambda:None)
+        window=SimpleNamespace(busy=False,sync_run_label=lambda:None,clear=lambda:None)
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);(root/'라벨').mkdir();records=[]
             for i,n in enumerate([10,7,16,20]):
@@ -94,6 +94,28 @@ class PrintPage(unittest.TestCase):
             panel.items=[];panel.refresh()
             self.assertEqual(panel.sheet_total.text(),'최종 출력 라벨 총합 : 0장')
             panel.close();panel.deleteLater()
+    def test_clear_pending_session_preserves_files_and_allows_new_work(self):
+        from ui import Window
+        from print_session import PrintSession
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);original=root/'Truck_original.pdf';original.write_bytes(b'original')
+            (root/'명세서').mkdir();manifest=root/'명세서'/'B.pdf';manifest.write_bytes(b'manifest')
+            w=Window();result={'folder':folder,'records':[{'output':'명세서/B.pdf','status':'완료'}]}
+            w.session=PrintSession.create(result,[original]);w.session.spool.write_bytes(b'spool')
+            w.files=[original];w.results_mode=True;w.remember_session();w.print_panel.accept_result(result)
+            w.busy=True;w.clear();self.assertTrue(w.has_pending_session())
+            w.busy=False;w.clear()
+            self.assertFalse(w.has_pending_session());self.assertFalse(w.files)
+            self.assertEqual(w.print_panel.table.rowCount(),0);self.assertEqual(w.manifest_panel.table.rowCount(),0)
+            self.assertFalse(w.print_panel.settings.value('print/active_folder',''))
+            self.assertFalse((root/'.coupang-print-work').exists())
+            self.assertEqual(original.read_bytes(),b'original');self.assertEqual(manifest.read_bytes(),b'manifest')
+            restored=PrintSession.load(root);self.assertFalse(restored.active)
+            self.assertEqual(restored.items('명세서')[0]['state'],'pending')
+            w.add_files([str(original)]);self.assertTrue(w.run_btn.isEnabled())
+            w.clear();w.output_root=str(root);w.manifest_panel.add_paths([str(manifest)])
+            self.assertTrue(w.has_pending_session());self.assertEqual(len(w.manifest_panel.items()),1)
+            w.clear();w.close();w.deleteLater()
     def test_labels_only_retained_until_manifest_done(self):
         from ui import Window
         w=Window();p=w.print_panel

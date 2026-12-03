@@ -37,6 +37,7 @@ class ManifestPanel(QWidget):
         row=QHBoxLayout();self.make=QPushButton('통합 PDF 만들기');self.make.clicked.connect(lambda:self.start(False));row.addWidget(self.make)
         self.run=QPushButton('통합 PDF 만들고 바로 출력');self.run.setObjectName('primary');self.run.clicked.connect(lambda:self.start(True));row.addWidget(self.run);layout.addLayout(row)
         self.confirm=QPushButton('기본 PDF 앱에서 출력 확인 완료 · 작업 마무리');self.confirm.clicked.connect(self.confirm_fallback);layout.addWidget(self.confirm)
+        self.clear_work=QPushButton('업로드 내역 비우기 · 명세서는 나중에 출력');self.clear_work.clicked.connect(window.clear);layout.addWidget(self.clear_work)
         self.finish_empty=QPushButton('이번 작업은 명세서 없음 · 작업 마무리');self.finish_empty.clicked.connect(self.finish_without_manifest);layout.addWidget(self.finish_empty)
         tip=QLabel('A4 · 단면 · 1부 출력. 원본과 추출 결과는 보존합니다.\n기본 PDF 앱으로 출력할 경우, 실제 출력 확인 후 위 마무리 버튼을 눌러 주세요.');tip.setWordWrap(True);tip.setObjectName('muted');layout.addWidget(tip)
         self.refresh()
@@ -48,6 +49,7 @@ class ManifestPanel(QWidget):
             self.table.setItem(n,0,QTableWidgetItem(Path(i['relative']).name));self.table.setItem(n,1,QTableWidgetItem(states[i['state']]))
         pending=any(i['state']!='sent' for i in items);busy=self.window.busy
         for b in (self.make,self.run):b.setEnabled(pending and not busy)
+        self.clear_work.setEnabled(not busy)
         self.add.setEnabled(not busy);self.engine_btn.setEnabled(not busy)
         engine=self.window.print_panel.exe.text().strip()
         self.engine.setText('인쇄 엔진: '+(engine if Path(engine).is_file() else 'Windows 기본 PDF 앱 (출력 확인 후 마무리 필요)'))

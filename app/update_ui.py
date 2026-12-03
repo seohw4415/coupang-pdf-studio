@@ -42,7 +42,7 @@ class UpdateController:
     def install(self):
         if self.running() or self.window.busy or not self.available:return
         if self.window.files or self.window.has_pending_session():
-            QMessageBox.information(self.window,'처리할 PDF가 있습니다','현재 PDF 처리 및 명세서 출력 작업을 마친 다음 업데이트해 주세요.');return
+            QMessageBox.information(self.window,'처리할 PDF가 있습니다','현재 작업을 마치거나 업로드 내역을 비운 다음 업데이트해 주세요.\nPDF 통합 처리의 전체 비우기를 누르면 원본과 추출 결과를 보관한 채 작업을 마칠 수 있습니다.');return
         data=self.available
         if QMessageBox.question(self.window,'프로그램 업데이트',f'v{VERSION} → v{data["version"]}\n\n'+str(data.get('notes',''))[:2500]+'\n\n업데이트 후 프로그램이 다시 실행됩니다. 진행할까요?',QMessageBox.Yes|QMessageBox.No)!=QMessageBox.Yes:return
         self.installing=True;self.window.lock(True);self.button.setEnabled(False)

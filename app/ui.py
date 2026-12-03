@@ -138,7 +138,7 @@ class Window(QMainWindow):
         for title,desc in [('01   라벨 폴더','센터명_TRUCK_001(라벨).pdf'),('02   명세서 폴더','센터명_TRUCK_001(명세서).pdf'),('03   납품정보 엑셀','센터 · P/T 수량 · 예약시간 · 주소')]:
             rl.addWidget(label(title,'detailTitle'));rl.addWidget(label(desc,'muted',True))
         rl.addStretch()
-        note=label('라벨 출력 후에도 작업을 유지합니다.\n명세서 출력까지 끝나면 정리됩니다.','sub',True);rl.addWidget(note)
+        note=label('라벨 출력 후에도 작업을 유지합니다.\n명세서 출력 완료 또는 전체 비우기로 정리합니다.','sub',True);rl.addWidget(note)
         self.open_btn=button('결과 폴더 열기',self.open_folder);self.open_btn.setEnabled(False);rl.addWidget(self.open_btn)
         rl.addWidget(label('원래 폴더의 PDF는 그대로 유지됩니다.\n명세서가 있을 때 엑셀이 생성됩니다.','muted',True))
         self.update_status=label('현재 버전 v'+VERSION,'muted',True);rl.addWidget(self.update_status)
@@ -183,10 +183,11 @@ class Window(QMainWindow):
             if self.session.data['labels']=='sent' and hasattr(self,'manifest_panel'):
                 self.print_panel.status.setText('라벨 전송 완료 · 명세서 출력까지 목록과 임시파일을 유지합니다.')
             return
-        self.files=[];self.results_mode=False;self.table_title.setText('처리할 파일');self.refresh()
-        self.print_panel.items=[];self.print_panel.refresh();self.manifest_panel.refresh()
+        self.reset_worklist('모든 인쇄 전송 완료 · 작업 목록과 출력용 임시파일 정리 완료. 원본·추출 결과·명세서 통합 PDF는 보존됩니다.')
+    def reset_worklist(self,message):
+        self.files=[];self.results_mode=False;self.pending_print=False;self.table_title.setText('처리할 파일');self.refresh()
+        self.print_panel.items=[];self.print_panel.sent=False;self.print_panel.run.setText('이름순으로 2×2 출력');self.print_panel.refresh();self.manifest_panel.refresh()
         self.print_panel.settings.remove('print/active_folder')
-        message='모든 인쇄 전송 완료 · 작업 목록과 출력용 임시파일 정리 완료. 원본·추출 결과·명세서 통합 PDF는 보존됩니다.'
         self.set_status(message);self.print_panel.status.setText(message);self.manifest_panel.status.setText(message)
     def sync_run_label(self):
         if not self.busy:self.run_btn.setText('추출하고 자동 출력  →' if hasattr(self,'print_panel') and self.print_panel.auto.isChecked() else '추출하고 바탕화면에 저장  →')
@@ -207,7 +208,7 @@ class Window(QMainWindow):
     def add_files(self,paths):
         if self.busy:return
         if self.has_pending_session():
-            QMessageBox.information(self,'진행 중인 출력 작업','현재 명세서 출력까지 마친 뒤 새 통합 처리를 시작해 주세요. 명세서 추가는 명세서 자동 출력 메뉴에서 가능합니다.');return
+            QMessageBox.information(self,'진행 중인 출력 작업','현재 작업을 마치거나 전체 비우기를 누른 뒤 새 통합 처리를 시작해 주세요. 명세서 추가는 명세서 자동 출력 메뉴에서 가능합니다.');return
         accepted=[];rejected=[]
         for raw in paths:
             p=Path(raw)
@@ -240,8 +241,10 @@ class Window(QMainWindow):
     def clear(self):
         if self.busy:return
         if self.has_pending_session():
-            QMessageBox.information(self,'출력 작업 유지','명세서 출력까지 끝나면 작업 목록과 임시파일이 자동 정리됩니다.');return
-        self.files=[];self.results_mode=False;self.table_title.setText('처리할 파일');self.refresh();self.set_status('목록을 비웠습니다. 새 PDF를 넣어 주세요.')
+            try:self.session.close()
+            except Exception as exc:
+                QMessageBox.warning(self,'작업 정리 확인',str(exc));return
+        self.reset_worklist('업로드 내역과 출력용 임시파일을 정리했습니다. 원본·추출 결과는 보관됩니다. 명세서는 나중에 다시 추가해 출력할 수 있습니다.')
     def remove_selected(self):
         if self.busy:return
         if self.results_mode:return
@@ -280,7 +283,7 @@ class Window(QMainWindow):
         self.last_folder=result['folder'];self.open_btn.setEnabled(bool(self.last_folder))
         if self.last_folder:self.location.setText(Path(self.last_folder).name)
         failed=sum(r['status']=='실패' for r in records);warn=sum(r['status']=='확인 필요' for r in records)
-        self.set_status(f'라벨 {result["counts"]["라벨"]}개 · 명세서 {result["counts"]["명세서"]}개 저장 / 실패 {failed}개 · 확인 필요 {warn}개'+('  |  명세서 자동 출력까지 마치면 목록이 정리됩니다.' if self.last_folder else '  |  파일 내용을 확인해 주세요.'))
+        self.set_status(f'라벨 {result["counts"]["라벨"]}개 · 명세서 {result["counts"]["명세서"]}개 저장 / 실패 {failed}개 · 확인 필요 {warn}개'+('  |  명세서 출력 완료 또는 전체 비우기로 목록을 정리할 수 있습니다.' if self.last_folder else '  |  파일 내용을 확인해 주세요.'))
     def on_failed(self,message):
         self.set_status('저장하지 못했습니다: '+message);QMessageBox.warning(self,'처리 오류',message+'\n\n입력 목록은 유지됩니다. 원인을 확인한 뒤 다시 시도해 주세요.')
     def on_finished(self):
@@ -291,7 +294,7 @@ class Window(QMainWindow):
         target=self.last_folder or str(self.output_root or desktop())
         if Path(target).exists():QDesktopServices.openUrl(QUrl.fromLocalFile(target))
     def help(self):
-        QMessageBox.information(self,'사용 안내','1. 원본 PDF를 끌어다 놓거나 파일 선택을 누르세요.\n2. 추출 버튼을 누르면 바탕화면에 결과가 저장됩니다.\n3. 마지막에 명세서 자동 출력 메뉴에서 출력하세요.\n4. 모든 출력 전송이 끝나면 목록과 임시파일이 정리됩니다.\n\nTruck / Label → 라벨\nbooking / document → 명세서 + 납품정보 엑셀\n두 종류 키워드가 섞이면 명세서를 우선합니다.\n\n원본 페이지·CPLB·RC 표시는 유지됩니다.\n2×2 자동 출력 메뉴에서 라벨을 이름순으로 출력할 수 있습니다.\n출력용 임시파일과 작업 목록만 정리되며 원래 폴더의 PDF는 유지됩니다.\n스캔 이미지 PDF는 텍스트/OCR 처리가 먼저 필요합니다.\n\n오류 사유는 파일 행에 마우스를 올리거나 처리결과.txt에서 확인하세요.')
+        QMessageBox.information(self,'사용 안내','1. 원본 PDF를 끌어다 놓거나 파일 선택을 누르세요.\n2. 추출 버튼을 누르면 바탕화면에 결과가 저장됩니다.\n3. 마지막에 명세서 자동 출력 메뉴에서 출력하세요.\n4. 모든 출력 전송이 끝나면 목록과 임시파일이 정리됩니다. 명세서를 나중에 출력하려면 전체 비우기를 누르세요.\n\nTruck / Label → 라벨\nbooking / document → 명세서 + 납품정보 엑셀\n두 종류 키워드가 섞이면 명세서를 우선합니다.\n\n원본 페이지·CPLB·RC 표시는 유지됩니다.\n2×2 자동 출력 메뉴에서 라벨을 이름순으로 출력할 수 있습니다.\n출력용 임시파일과 작업 목록만 정리되며 원래 폴더의 PDF는 유지됩니다.\n스캔 이미지 PDF는 텍스트/OCR 처리가 먼저 필요합니다.\n\n오류 사유는 파일 행에 마우스를 올리거나 처리결과.txt에서 확인하세요.')
     def closeEvent(self,e):
         if self.updater.running():
             QMessageBox.information(self,'업데이트 확인 중','업데이트 확인 또는 다운로드가 끝난 뒤 닫아 주세요.');e.ignore();return
