@@ -1,9 +1,9 @@
 {
   "app": "CoupangPDFStudio",
   "format": 1,
-  "version": "2.3.2",
-  "url": "https://github.com/seohw4415/coupang-pdf-studio/releases/download/v2.3.2/CoupangPDF_Update_2.3.2.zip",
-  "sha256": "02c9fdf12528a45a7d008d40cb5403ccea2e4d96970fbc292647358ec0f75812",
-  "size": 105199869,
-  "notes": "2×2 자동 출력 화면에 실제 필요한 A4 라벨 용지 총합 표시. 파일별 4페이지당 1장, 나머지는 올림하여 합산."
+  "version": "2.3.3",
+  "url": "https://github.com/seohw4415/coupang-pdf-studio/releases/download/v2.3.3/CoupangPDF_Update_2.3.3.zip",
+  "sha256": "944761fb3a9c0375938a12f62257b943ec0172941f4bea317183ef1a73724aba",
+  "size": 105200232,
+  "notes": "명세서를 출력하지 않아도 업로드 내역을 비워 작업 마무리 및 업데이트 가능. 원본·추출 결과는 보관하고 목록과 출력용 임시파일만 정리."
 }
