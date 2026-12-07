@@ -197,7 +197,8 @@ class Window(QMainWindow):
     def dropEvent(self,e):
         if not self.busy:
             paths=[u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
-            if self.pages.currentIndex()==2:self.manifest_panel.add_paths(paths)
+            if self.pages.currentIndex()==1:self.print_panel.add_paths(paths)
+            elif self.pages.currentIndex()==2:self.manifest_panel.add_paths(paths)
             else:self.add_files(paths)
             e.acceptProposedAction()
     def choose(self):

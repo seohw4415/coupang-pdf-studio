@@ -116,6 +116,29 @@ class PrintPage(unittest.TestCase):
             w.clear();w.output_root=str(root);w.manifest_panel.add_paths([str(manifest)])
             self.assertTrue(w.has_pending_session());self.assertEqual(len(w.manifest_panel.items()),1)
             w.clear();w.close();w.deleteLater()
+    def test_direct_pdf_drop_and_restore(self):
+        from ui import Window
+        from unittest.mock import patch
+        from PySide6.QtCore import QMimeData,QUrl,QPointF,Qt
+        from PySide6.QtGui import QDropEvent
+        with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,{'LOCALAPPDATA':folder}):
+            source=Path(folder)/'arbitrary.pdf'
+            with fitz.open() as doc:
+                for _ in range(7):doc.new_page()
+                doc.save(source)
+            w=Window();w.show_page(1)
+            mime=QMimeData();mime.setUrls([QUrl.fromLocalFile(str(source))])
+            event=QDropEvent(QPointF(10,10),Qt.CopyAction,mime,Qt.LeftButton,Qt.NoModifier)
+            w.dropEvent(event)
+            self.assertTrue(event.isAccepted());self.assertEqual(w.print_panel.table.rowCount(),1)
+            self.assertEqual(w.print_panel.sheet_total.text(),'최종 출력 라벨 총합 : 2장')
+            self.assertTrue(w.print_panel.run.isEnabled());self.assertFalse(w.print_panel.worker)
+            w.print_panel.dropEvent(event);self.assertEqual(w.print_panel.table.rowCount(),1)
+            w.close();w.deleteLater()
+            w=Window();self.assertEqual(w.print_panel.table.rowCount(),1)
+            self.assertEqual(w.manifest_panel.table.rowCount(),0)
+            w.clear();self.assertTrue(source.exists());self.assertEqual(w.print_panel.table.rowCount(),0)
+            w.close();w.deleteLater()
     def test_labels_only_retained_until_manifest_done(self):
         from ui import Window
         w=Window();p=w.print_panel

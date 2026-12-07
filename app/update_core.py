@@ -1,7 +1,7 @@
 """Release verification and staging. No user documents are read or uploaded."""
 import hashlib, json, os, re, shutil, stat, tempfile, urllib.request, urllib.parse, zipfile
 from pathlib import Path, PurePosixPath
-VERSION = '2.3.3'
+VERSION = '2.4.0'
 REPO = 'seohw4415/coupang-pdf-studio'
 MANIFEST = f'https://raw.githubusercontent.com/{REPO}/main/update.json'
 MAX_DOWNLOAD = 300 * 1024**2
