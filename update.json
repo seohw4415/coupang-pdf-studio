@@ -1,9 +1,9 @@
 {
   "app": "CoupangPDFStudio",
   "format": 1,
-  "version": "2.3.3",
-  "url": "https://github.com/seohw4415/coupang-pdf-studio/releases/download/v2.3.3/CoupangPDF_Update_2.3.3.zip",
-  "sha256": "944761fb3a9c0375938a12f62257b943ec0172941f4bea317183ef1a73724aba",
-  "size": 105200232,
-  "notes": "명세서를 출력하지 않아도 업로드 내역을 비워 작업 마무리 및 업데이트 가능. 원본·추출 결과는 보관하고 목록과 출력용 임시파일만 정리."
+  "version": "2.4.0",
+  "url": "https://github.com/seohw4415/coupang-pdf-studio/releases/download/v2.4.0/CoupangPDF_Update_2.4.0.zip",
+  "sha256": "e278039068fc26c073f7638f6b5f7af5601f1fd91547e48d7fc35be8b912a87a",
+  "size": 105202001,
+  "notes": "2×2 자동 출력 메뉴에 일반 PDF 드래그 앤 드롭 및 파일 선택 추가. 직접 추가한 PDF의 목록·용지 수·이름순 출력·작업 복원 지원."
 }
